@@ -11,7 +11,7 @@ class TestUsers:
 
         assert response.get('id') and response['id'] != '', "ID должен быть не пустым"
         assert response.get('email') == random_user_by_admin['email']
-        assert  response.get('fullName') == random_user_by_admin['fullName']
+        assert response.get('fullName') == random_user_by_admin['fullName']
         assert response.get('roles') == random_user_by_admin['roles']
         assert response.get('verified') is True
 
