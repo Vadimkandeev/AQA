@@ -178,14 +178,53 @@ def created_movie(created_data_movie, auth_admin_headers):
 
     response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
 
-    # Логируем ответ для диагностики
-    print(f"Response status: {response.status_code}")
-    print(f"Response body: {response.text}")
-
     # Проверки
     assert response.status_code == 201, "Ошибка создания афиши"
     response_data = response.json()
     return response_data
+
+#Создание уникальных жанров
+@pytest.fixture(scope="class")
+def created_group_genres(super_admin):
+    unique_suffix = randint(1000, 9999)
+    genre_id=[]
+    genre = [f"drama_{unique_suffix}", f"comedy_{unique_suffix}", f"fantasy_{unique_suffix}", f"action_{unique_suffix}"]
+    for genre_name in genre:
+        response = super_admin.api.genres_api.created_genres(genre_name)
+        body = response.json()
+        genre_id.append(body["id"])
+
+    return genre_id
+
+
+#**************************************************************************
+#Фабрика для многократного создания данных для афиш с заданными параметрами
+@pytest.fixture(scope="class")
+def movie_factory():
+    def created_data_movie(genre_id):
+        movie_name = DataGenerator.generate_random_movie_name()
+        movie_description = DataGenerator.generate_random_movie_description()
+        body = {
+            "name": movie_name,
+            "imageUrl": "https://example.com/image.png",
+            "price": 12,
+            "description": movie_description,
+            "location": "SPB",
+            "published": True,
+            "genreId": genre_id
+        }
+        return body
+    return created_data_movie
+
+#Фикстура для создания группы афиш
+@pytest.fixture(scope="class")
+def created_movies(created_group_genres, movie_factory, auth_admin_headers):
+    create_movie_url = f"{BASE_API_URL}{MOVIES_ENDPOINT}"
+
+    body = movie_factory(created_group_genres[0])
+
+    response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
+
 
 
 # Удаление афиши
@@ -275,7 +314,7 @@ def generate_genre_data():
     return genre
 
 
-
+#++++++++++++++++++++++++++++++++++++++++++
 @pytest.fixture(scope="function")
 def created_random_genre(generate_genre_data, super_admin):
     #body = generate_genre_data
@@ -306,7 +345,7 @@ def created_payment_data(created_movie):
 
 
 
-@pytest.fixture
+@pytest.fixture(scope="class")
 def user_session():
     user_pool = []
 
@@ -322,7 +361,7 @@ def user_session():
         user.close_session()
 
 
-@pytest.fixture
+@pytest.fixture(scope="class")
 def super_admin(user_session):
     new_session = user_session()
 
