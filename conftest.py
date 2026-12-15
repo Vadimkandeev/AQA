@@ -93,7 +93,7 @@ def user_tokens(random_user_by_user, created_user_by_user):
 
 
 # Логинимся для получения токена АДМИНА
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="class")
 def admin_tokens():
     login_url = f"{BASE_URL}{LOGIN_ENDPOINT}"
     login_data = ADMIN_DATA
@@ -109,7 +109,7 @@ def admin_tokens():
 
 
 # Подготавливаем заголовок для АДМИНА с токеном
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="class")
 def auth_admin_headers(admin_tokens):
     return {
         **HEADERS,
@@ -185,16 +185,31 @@ def created_movie(created_data_movie, auth_admin_headers):
 
 #Создание уникальных жанров
 @pytest.fixture(scope="class")
-def created_group_genres(super_admin):
+def created_group_genres(super_admin, auth_admin_headers):
     unique_suffix = randint(1000, 9999)
-    genre_id=[]
+    genres_id=[]
+    req_body={}
     genre = [f"drama_{unique_suffix}", f"comedy_{unique_suffix}", f"fantasy_{unique_suffix}", f"action_{unique_suffix}"]
-    for genre_name in genre:
-        response = super_admin.api.genres_api.created_genres(genre_name)
-        body = response.json()
-        genre_id.append(body["id"])
+    try:
+        for genre_name in genre:
+            req_body["name"] = genre_name
+            response = super_admin.api.genres_api.created_genres(req_body)
+            body = response.json()
+            genres_id.append(body["id"])
 
-    return genre_id
+        yield genres_id
+    finally:
+        failed_deletions = []
+        for genre_id in genres_id:
+            try:
+                response = requests.delete(f"{BASE_API_URL}{GENRES_ENDPOINT}/{genre_id}", headers=auth_admin_headers)
+                if response.status_code != 200:
+                    failed_deletions.append(genre_id)
+            except requests.exceptions.RequestException:
+                failed_deletions.append(genre_id)
+                print("Ошибка удаления жанра")
+        assert len(failed_deletions) == 0, f"Тестовые данные удалены не полностью {failed_deletions}"
+# ОСТАНОВИЛСЯ НА ЭТОМ МОМЕНТЕ---------------------------------------------------------------------------------
 
 
 #**************************************************************************
@@ -216,14 +231,37 @@ def movie_factory():
         return body
     return created_data_movie
 
+
 #Фикстура для создания группы афиш
 @pytest.fixture(scope="class")
 def created_movies(created_group_genres, movie_factory, auth_admin_headers):
     create_movie_url = f"{BASE_API_URL}{MOVIES_ENDPOINT}"
+    movies_id= []
+    try:
+        for genre in created_group_genres:
+            for i in range(3):
+                body = movie_factory(genre)
+                response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
+                # Проверка получения статус-кода. Ожидается 201
+                assert response.status_code == 201, "Ошибка создания афиши"
+                movies_id.append(response.json()["id"]) # Записываю id афиши в список
 
-    body = movie_factory(created_group_genres[0])
+        yield
+    finally:
+        failed_deletions = []
+        for movie_id in movies_id:
+            try:
+                response = requests.delete(f"{BASE_API_URL}{MOVIES_ENDPOINT}/{movie_id}", headers=auth_admin_headers)
+                if response.status_code != 200:
+                    failed_deletions.append(movie_id)
+            except requests.exceptions.RequestException:
+                failed_deletions.append(movie_id)
+                print("Ошибка удаления афиши")
+        assert len(failed_deletions) == 0, f"Тестовые данные удалены не полностью {failed_deletions}"
 
-    response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
+
+
+
 
 
 
@@ -233,7 +271,7 @@ def delete_movie(auth_admin_headers, created_movie):
     movie = created_movie
     movie_id = movie["id"]
 
-    delete_movie_url = f"{BASE_URL}{MOVIES_ENDPOINT}/{movie_id}"
+    delete_movie_url = f"{BASE_API_URL}{MOVIES_ENDPOINT}/{movie_id}"
 
     response = requests.delete(delete_movie_url, headers=auth_admin_headers)
 
