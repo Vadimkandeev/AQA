@@ -44,3 +44,7 @@ CREATE_ENDPOINT = "/create"
 FIND_ALL_ENDPOINT = "/find-all"
 
 JUNK_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.invalid.signature"
+
+location = ["SPB", "MSK"]
+
+price = [10, 50, 100, 200]

@@ -1,6 +1,6 @@
 import requests
 from constants.constants import BASE_URL, HEADERS, REGISTER_ENDPOINT, LOGIN_ENDPOINT, ADMIN_DATA, USER_ENDPOINT, LOGOUT_ENDPOINT,\
-    MOVIES_ENDPOINT, REVIEW_ENDPOINT, BASE_API_URL, GENRES_ENDPOINT
+    MOVIES_ENDPOINT, REVIEW_ENDPOINT, BASE_API_URL, GENRES_ENDPOINT, location, price
 import pytest
 from utils.data_generator import DataGenerator
 from random import randint
@@ -216,15 +216,15 @@ def created_group_genres(super_admin, auth_admin_headers):
 #Фабрика для многократного создания данных для афиш с заданными параметрами
 @pytest.fixture(scope="class")
 def movie_factory():
-    def created_data_movie(genre_id):
+    def created_data_movie(genre_id, price, location):
         movie_name = DataGenerator.generate_random_movie_name()
         movie_description = DataGenerator.generate_random_movie_description()
         body = {
             "name": movie_name,
             "imageUrl": "https://example.com/image.png",
-            "price": 12,
+            "price": price,
             "description": movie_description,
-            "location": "SPB",
+            "location": location,
             "published": True,
             "genreId": genre_id
         }
@@ -239,12 +239,13 @@ def created_movies(created_group_genres, movie_factory, auth_admin_headers):
     movies_id= []
     try:
         for genre in created_group_genres:
-            for i in range(3):
-                body = movie_factory(genre)
-                response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
-                # Проверка получения статус-кода. Ожидается 201
-                assert response.status_code == 201, "Ошибка создания афиши"
-                movies_id.append(response.json()["id"]) # Записываю id афиши в список
+            for j in range(2):
+                for i in range(4):
+                    body = movie_factory(genre, price[i], location[j])
+                    response = requests.post(create_movie_url, json=body, headers=auth_admin_headers)
+                    # Проверка получения статус-кода. Ожидается 201
+                    assert response.status_code == 201, "Ошибка создания афиши"
+                    movies_id.append(response.json()["id"]) # Записываю id афиши в список
 
         yield
     finally:

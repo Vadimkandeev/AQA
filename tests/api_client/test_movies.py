@@ -54,8 +54,8 @@ class TestMovies:
 
         assert response_data["name"] == created_movie["name"], "Имя фильма не совпадает с заданным"
 
-
-
+#Остановился здесь *********************************************************************
+    @pytest.mark.parametrize("genre_id, price, location", [])
     def test_get_all_movies(self, auth_admin_headers, created_data_movie, api_manager, created_movie):
 
         api_manager.movies_api.headers.update(auth_admin_headers)
